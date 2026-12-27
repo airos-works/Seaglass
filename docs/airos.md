@@ -14,7 +14,8 @@ current track after three seconds. MobileShell can start or stop during playback
 ## Streaming preview
 
 On the welcome screen enter the **Client ID** from an authorized PKCE client.
-**Client secret (optional)** is used only to refresh an existing session.
+**Client secret (optional)** is sent only to the TIDAL token endpoint for
+developer code exchange and session refresh. It stays out of the browser URL.
 These are app credentials. Enter your TIDAL password only on TIDAL’s website.
 You can also prefill the two fields with TIDAL_CLIENT_ID and TIDAL_CLIENT_SECRET
 at launch. Seaglass includes no credentials and keeps these fields in memory
@@ -29,6 +30,13 @@ on air/OS. Choose **Sign in…**, then **Open browser**. Complete sign-in in a
 browser on this device. Seaglass listens only on the loopback address for
 up to five minutes while this dialog is open. It validates the callback
 against the current sign-in attempt. Close the dialog to cancel it.
+
+For a minimal login test, tick **Profile only (no collection access)** in
+the sign-in window. This requests only `user.read` and skips library calls.
+If it succeeds and the full request fails, check the `collection.read`
+permission in the developer dashboard. Sign out before changing access.
+If TIDAL rejects both requests before consent, note the error number and
+contact TIDAL developer support. Do not share the secret or callback link.
 
 If needed, choose **Copy link** to open the same request in another browser.
 If TIDAL shows error 11102 before login, check that the ID is active and

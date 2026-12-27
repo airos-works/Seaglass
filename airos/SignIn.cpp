@@ -1,4 +1,5 @@
 #include "Player.h"
+#include <CheckBox.h>
 #include <Clipboard.h>
 #include <GridView.h>
 #include <LayoutBuilder.h>
@@ -24,7 +25,7 @@ BView* ClientFields::Create(bool mobile)
     id = field("client", "Client ID");
     secret = field("secret", "Client secret (optional)");
     secret->TextView()->HideTyping(true);
-    secret->SetToolTip("Optional. Only used to refresh your session.");
+    secret->SetToolTip("Optional. Sent only to the TIDAL token endpoint.");
     callback = field("callback", "Redirect URI");
     callback->SetText("http://127.0.0.1:53683/callback");
     callback->SetToolTip("Enter the exact registered address for your app. Leave blank for the local callback.");
@@ -65,6 +66,7 @@ class SignIn : public BWindow {
     BMessenger target;
     ClientFields fields;
     BTextControl* redirect;
+    BCheckBox* profile;
     BStringView* status;
     BButton *open, *copy, *finish;
     BString link;
@@ -102,6 +104,7 @@ class SignIn : public BWindow {
     void UpdateControls()
     {
         bool ready = !link.IsEmpty();
+        profile->SetEnabled(!busy);
         fields.id->SetEnabled(!busy);
         fields.secret->SetEnabled(!busy);
         fields.callback->SetEnabled(!busy);
@@ -160,6 +163,9 @@ public:
         fields.CopyFrom(initial);
         fields.id->SetModificationMessage(new BMessage(EditClient));
         fields.callback->SetModificationMessage(new BMessage(EditClient));
+        profile = new BCheckBox("profile", "Profile only (no collection access)", new BMessage(EditClient));
+        if (mobile)
+            BMobileKit::TouchTarget(profile);
         redirect = new BTextControl("redirect", "Final URL", "", nullptr);
         redirect->SetModificationMessage(new BMessage(EditRedirect));
         redirect->TextView()->HideTyping(true);
@@ -180,14 +186,12 @@ public:
             BMobileKit::TouchTarget(cancel);
         }
         auto required = new BStringView("required", "Use your app’s registered redirect URI.");
-        auto help = new BStringView("help", "Check the exact spelling and trailing slash.");
         required->SetExplicitMaxSize(BSize(B_SIZE_UNLIMITED, B_SIZE_UNSET));
-        help->SetExplicitMaxSize(BSize(B_SIZE_UNLIMITED, B_SIZE_UNSET));
         BLayoutBuilder::Group<>(this, B_VERTICAL)
             .SetInsets(B_USE_WINDOW_INSETS)
             .Add(required)
-            .Add(help)
             .Add(form)
+            .Add(profile)
             .AddGroup(B_HORIZONTAL)
             .Add(open)
             .Add(copy)
@@ -243,9 +247,10 @@ public:
             }
             BMessage send(m->what);
             send.AddString("arg", BString((start ? fields.id : redirect)->Text()).Trim().String());
-            if (start)
+            if (start) {
                 send.AddString("callback", fields.callback->Text());
-            else
+                send.AddBool("profile", profile->Value() == B_CONTROL_ON);
+            } else
                 send.AddString("secret", fields.secret->Text());
             busy = target.SendMessage(&send) == B_OK;
             UpdateControls();

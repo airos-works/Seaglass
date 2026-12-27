@@ -56,9 +56,10 @@ void Player::Send(const char* op, const std::string& arg, const BMessage* settin
 {
     BMessage msg(Request);
     if (settings) {
-        if (settings->what == Begin)
+        if (settings->what == Begin) {
             msg.AddString("callback", settings->GetString("callback", ""));
-        else
+            msg.AddBool("profile", settings->GetBool("profile", false));
+        } else
             msg.AddString("secret", settings->GetString("secret", ""));
     }
     msg.AddString("op", op);
@@ -101,7 +102,12 @@ void Player::Received(BMessage& m)
     }
     if (op == "logout" || op == "finish") {
         signedIn = m.GetBool("signed", false);
-        if (signedIn) {
+        if (signedIn && m.GetBool("profile", false)) {
+            page = { "Profile only", { } };
+            history.clear();
+            Render();
+            Status("Signed in to TIDAL · Profile only. Sign out to change access.");
+        } else if (signedIn) {
             heading = "Liked tracks";
             Send("liked");
         } else {

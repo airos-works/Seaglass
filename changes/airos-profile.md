@@ -1,0 +1,1 @@
+- air/OS: try profile-only developer sign-in and use the selected scopes during token exchange and refresh.

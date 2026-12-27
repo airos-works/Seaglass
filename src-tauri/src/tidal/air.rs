@@ -60,10 +60,13 @@ fn request(endpoint: &str, access: &str, post: &str) -> Result<Value> {
     if endpoint == TOKEN {
         assert!(post.contains("client_id=fixture"));
         if post.contains("grant_type=authorization_code") {
-            assert!(!post.contains("client_secret"));
             if post.contains("localhost") {
+                assert!(post.contains("client_secret=test-only"));
+                assert!(post.contains("scope=user.read+collection.read"));
                 assert!(!post.contains("client_unique_key"));
                 assert!(!post.contains("r_usr"));
+            } else {
+                assert!(!post.contains("client_secret"));
             }
         }
         assert!(
@@ -111,6 +114,7 @@ struct Session {
     callback: String,
     state: String,
     secret: String,
+    profile_only: bool,
     verifier: String,
     unique: String,
     access: String,
@@ -128,6 +132,14 @@ fn field<'a>(value: &'a Value, key: &str) -> Result<&'a str> {
     value[key].as_str().filter(|s| !s.is_empty()).ok_or(INVALID)
 }
 impl Session {
+    fn scopes(&self) -> &'static str {
+        if self.profile_only {
+            "user.read"
+        } else {
+            "user.read collection.read"
+        }
+    }
+
     fn begin(&mut self, id: &str, callback: &str) -> Result<Value> {
         if id.trim().is_empty() || id.contains(char::is_whitespace) || id.contains('@') {
             return Err("Enter an app client ID without spaces.");
@@ -176,8 +188,7 @@ impl Session {
                 ("restrict_signup", "true"),
             ]);
         } else {
-            u.query_pairs_mut()
-                .append_pair("scope", "user.read collection.read");
+            u.query_pairs_mut().append_pair("scope", self.scopes());
         }
         let mut response = json!({"url":u.as_str()});
         if self.callback == DEFAULT_URI {
@@ -231,10 +242,13 @@ impl Session {
                 ("grant_type", "refresh_token"),
                 ("refresh_token", self.refresh.as_str()),
             ]);
-            if !self.secret.is_empty() {
-                form.query_pairs_mut()
-                    .append_pair("client_secret", &self.secret);
-            }
+        }
+        if self.callback != REDIRECT {
+            form.query_pairs_mut().append_pair("scope", self.scopes());
+        }
+        if !self.secret.is_empty() && (redirect.is_none() || self.callback != REDIRECT) {
+            form.query_pairs_mut()
+                .append_pair("client_secret", &self.secret);
         }
         let data = request(TOKEN, "", form.query().ok_or(INVALID)?)?;
         let access = field(&data, "access_token")?;
@@ -326,7 +340,7 @@ impl Session {
         match op {
             "finish" => {
                 self.exchange(Some(arg))?;
-                return Ok(json!({"signed":true}));
+                return Ok(json!({"signed":true,"profile":self.profile_only}));
             }
             "logout" => {
                 *self = Self::default();
@@ -336,6 +350,9 @@ impl Session {
         }
         if self.access.is_empty() {
             return Err(LOGIN);
+        }
+        if self.profile_only {
+            return Err("Profile only. Sign out and allow collection access to browse.");
         }
         if self.callback != REDIRECT {
             return self.collection(op, arg);
@@ -389,14 +406,24 @@ impl Session {
 pub fn call(op: &str, arg: &str, callback: &str, secret: &str) -> Result<Value> {
     SESSION.with(|s| {
         let mut session = s.borrow_mut();
-        if op == "begin" {
+        if matches!(op, "begin" | "begin_profile") {
+            if !session.access.is_empty() {
+                return Err("Sign out before connecting a different app.");
+            }
+            session.profile_only = op == "begin_profile";
+            if session.profile_only && callback.trim() == REDIRECT {
+                return Err("Profile only requires a developer redirect URI.");
+            }
             return session.begin(arg.trim(), callback.trim());
         }
-        let reply = session.dispatch(op, arg.trim())?;
         if op == "finish" {
             session.secret = secret.trim().into();
         }
-        Ok(reply)
+        let result = session.dispatch(op, arg.trim());
+        if op == "finish" && result.is_err() {
+            session.secret.clear();
+        }
+        result
     })
 }
 
@@ -614,6 +641,23 @@ mod tests {
         });
         call("logout", "", "", "").unwrap();
         SESSION.with(|s| assert!(s.borrow().secret.is_empty()));
+    }
+
+    #[test]
+    fn profile_login_skips_collections() {
+        let auth = call("begin_profile", "fixture", DEFAULT_URI, "").unwrap();
+        let u = Url::parse(auth["url"].as_str().unwrap()).unwrap();
+        let params: std::collections::HashMap<_, _> = u.query_pairs().collect();
+        assert_eq!(params["scope"], "user.read");
+        let final_url = format!("{DEFAULT_URI}?code=test-code&state={}", params["state"]);
+        let signed = call("finish", &final_url, "", "").unwrap();
+        assert_eq!(signed["profile"], true);
+        assert!(
+            call("liked", "", "", "")
+                .unwrap_err()
+                .starts_with("Profile only")
+        );
+        call("logout", "", "", "").unwrap();
     }
 
     #[test]
