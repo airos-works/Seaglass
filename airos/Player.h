@@ -82,7 +82,7 @@ private:
     std::unique_ptr<BFilePanel> panel;
     std::unique_ptr<BMessageRunner> timer;
     BMessenger login;
-    int32 request = 0, serial = 0;
+    int32 request = 0, serial = 0, loginRequest = -1;
     bool signedIn = false, playing = false, shuffle = false;
     int repeat = 0;
     uint64_t localId = 1ULL << 63;

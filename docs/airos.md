@@ -15,7 +15,10 @@ current track after three seconds. MobileShell can start or stop during playback
 
 Sign-in requires a subscription and an authorized client ID compatible with
 the upstream PKCE flow. This build includes no client ID or secret. Enter the
-ID in the sign-in window or set TIDAL_CLIENT_ID at launch. Select **Open browser**,
+ID in the sign-in window or set TIDAL_CLIENT_ID at launch. This is an app
+identifier. Never enter your email or password in this field. **Open browser**
+becomes available when the ID is filled in. If the browser does not open,
+choose **Copy link** and paste the link into your browser. Then
 authenticate in your browser, copy the final redirect address into the masked
 field, then select **Sign in**. Keep the redirect private. If your client
 requires a secret for refresh, supply TIDAL_CLIENT_SECRET at launch.

@@ -1,0 +1,1 @@
+- air/OS: clarify the client ID requirement, open one browser tab per sign-in attempt, add a copyable sign-in link and refine the headphones icon.

@@ -205,6 +205,7 @@ void Player::MessageReceived(BMessage* m)
     case Begin:
     case Finish:
         Send(m->what == Begin ? "begin" : "finish", m->GetString("arg", ""));
+        loginRequest = request;
         break;
     case Find:
         if (!signedIn) {

@@ -7,25 +7,48 @@
     <linearGradient id="band" gradientUnits="userSpaceOnUse" x1="19" y1="6" x2="40" y2="39">
       <stop offset="0" stop-color="#faffff"/><stop offset="1" stop-color="#698399"/>
     </linearGradient>
-    <linearGradient id="glass" gradientUnits="userSpaceOnUse" x1="10" y1="32" x2="16" y2="52">
+    <linearGradient id="glass" gradientUnits="userSpaceOnUse" x1="10" y1="32" x2="15" y2="50">
       <stop offset="0" stop-color="#a1ffed"/><stop offset="1" stop-color="#1ea9a7"/>
     </linearGradient>
     <linearGradient id="pad" gradientUnits="userSpaceOnUse" x1="20" y1="28" x2="24" y2="52">
       <stop offset="0" stop-color="#536477"/><stop offset="1" stop-color="#233248"/>
     </linearGradient>
   </defs>
-  <ellipse cx="34" cy="54" rx="28" ry="7" fill="url(#shadow)"/>
+  <ellipse cx="34" cy="56" rx="28" ry="6" fill="url(#shadow)"/>
   <g stroke="#142336" stroke-linejoin="round" fill="#142336">
-    <path stroke-width="4" data-sizes="22-" d="M7 36V30C7 -4 57 -2 57 32V39Q63 55 48 57L42 58Q33 58 36 44Q38 28 45 30L50 32C50 7 14 6 14 30L18 28Q26 26 27 43Q29 55 21 54L13 52Q2 49 7 36Z"/>
-    <path stroke-width="6" data-sizes="0-21" d="M7 36V30C7 -4 57 -2 57 32V39Q63 55 48 57L42 58Q33 58 36 44Q38 28 45 30L50 32C50 7 14 6 14 30L18 28Q26 26 27 43Q29 55 21 54L13 52Q2 49 7 36Z"/>
+    <g stroke-width="4" data-sizes="22-">
+      <path d="M6 39V29C6 -5 58 -5 58 30V42H53V30C53 5 11 4 11 29V39Z"/>
+      <rect transform="rotate(-14 13 42)" x="14" y="29" width="8" height="26" rx="4"/>
+      <rect transform="rotate(-14 13 42)" x="4" y="31" width="13" height="22" rx="6"/>
+      <rect transform="rotate(14 51 45)" x="42" y="32" width="8" height="26" rx="4"/>
+      <rect transform="rotate(14 51 45)" x="47" y="34" width="13" height="22" rx="6"/>
+    </g>
+    <g stroke-width="6" data-sizes="0-21">
+      <path d="M6 39V29C6 -5 58 -5 58 30V42H53V30C53 5 11 4 11 29V39Z"/>
+      <rect transform="rotate(-14 13 42)" x="14" y="29" width="8" height="26" rx="4"/>
+      <rect transform="rotate(-14 13 42)" x="4" y="31" width="13" height="22" rx="6"/>
+      <rect transform="rotate(14 51 45)" x="42" y="32" width="8" height="26" rx="4"/>
+      <rect transform="rotate(14 51 45)" x="47" y="34" width="13" height="22" rx="6"/>
+    </g>
   </g>
-  <path fill="url(#band)" d="M7 36V30C7 -4 57 -2 57 32V40L51 37V30C49 5 13 6 13 31V36Z"/>
-  <path fill="url(#pad)" d="M13 31Q24 20 27 43Q29 55 20 54L14 51Z M49 34Q39 22 36 44Q33 58 42 58L48 55Z"/>
-  <path fill="#127079" d="M8 36L14 31C20 29 25 52 18 53L11 51Z M55 37L49 33C43 31 37 55 44 57L52 56Z"/>
-  <ellipse transform="rotate(-12 12 42)" cx="12" cy="42" rx="6.5" ry="10.5" fill="url(#glass)"/>
-  <ellipse transform="rotate(14 52 45)" cx="52" cy="45" rx="7" ry="11.5" fill="url(#glass)"/>
-  <g data-sizes="24-" fill="none" stroke="#efffff" stroke-width="2" stroke-linecap="round">
-    <path d="M10 23C15 1 48 2 54 25M8 41Q8 34 12 34M48 44Q50 36 54 37"/>
-    <path stroke="#495c71" d="M8 29L12 28M52 30L56 31"/>
+  <!-- Spring steel band and sliding arms. -->
+  <path fill="url(#band)" d="M6 39V29C6 -5 58 -5 58 30V42H53V30C53 3 11 3 11 29V39Z"/>
+  <path fill="url(#pad)" d="M7 22C13 -3 51 -2 57 23L50 25C45 6 19 5 14 24Z"/>
+  <path fill="url(#band)" d="M7 22C13 -3 51 -2 57 23L52 24C47 2 17 1 12 23Z"/>
+  <!-- Padded ear cushions, tilted in toward the listener. -->
+  <g transform="rotate(-14 13 42)">
+    <rect x="14" y="29" width="8" height="26" rx="4" fill="url(#pad)"/>
+    <rect x="5" y="31" width="12" height="22" rx="6" fill="#127079"/>
+    <rect x="4" y="32" width="10" height="19" rx="5" fill="url(#glass)"/>
+  </g>
+  <g transform="rotate(14 51 45)">
+    <rect x="42" y="32" width="8" height="26" rx="4" fill="url(#pad)"/>
+    <rect x="47" y="34" width="12" height="22" rx="6" fill="#127079"/>
+    <rect x="50" y="35" width="10" height="19" rx="5" fill="url(#glass)"/>
+  </g>
+  <g data-sizes="24-" fill="none" stroke-width="1.6" stroke-linecap="round">
+    <path stroke="#efffff" d="M10 18C17 1 43 1 52 16M6 41Q5 35 9 35M53 43Q55 37 58 40"/>
+    <path stroke="#495c71" d="M6 26H11M53 27H58"/>
+    <path stroke="#142336" d="M12 31L17 53M52 34L47 56"/>
   </g>
 </svg>
