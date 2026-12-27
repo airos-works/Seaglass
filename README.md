@@ -1,5 +1,7 @@
 # Seaglass
 
+**air/OS x86_64** · [Native desktop and Mobile Kit build, setup and limitations](docs/airos.md). Install Seaglass from airStore. The feature descriptions below cover the upstream Tauri releases.
+
 [![CI](https://github.com/BeBanana1/Seaglass/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/BeBanana1/Seaglass/actions/workflows/ci.yml)
 [![GitHub release](https://img.shields.io/github/v/release/BeBanana1/Seaglass?label=release)](https://github.com/BeBanana1/Seaglass/releases/latest)
 [![License: GPL-3.0](https://img.shields.io/badge/license-GPL--3.0-blue)](LICENSE)

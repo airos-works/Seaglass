@@ -1,0 +1,31 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" data-kind="app">
+  <!-- Over-ear headphones with sea-glass ear cups. -->
+  <defs>
+    <linearGradient id="shadow" gradientUnits="userSpaceOnUse" x1="28" y1="49" x2="30" y2="62">
+      <stop offset="0" stop-color="#000" stop-opacity=".45"/><stop offset="1" stop-color="#000" stop-opacity="0"/>
+    </linearGradient>
+    <linearGradient id="band" gradientUnits="userSpaceOnUse" x1="19" y1="6" x2="40" y2="39">
+      <stop offset="0" stop-color="#faffff"/><stop offset="1" stop-color="#698399"/>
+    </linearGradient>
+    <linearGradient id="glass" gradientUnits="userSpaceOnUse" x1="10" y1="32" x2="16" y2="52">
+      <stop offset="0" stop-color="#a1ffed"/><stop offset="1" stop-color="#1ea9a7"/>
+    </linearGradient>
+    <linearGradient id="pad" gradientUnits="userSpaceOnUse" x1="20" y1="28" x2="24" y2="52">
+      <stop offset="0" stop-color="#536477"/><stop offset="1" stop-color="#233248"/>
+    </linearGradient>
+  </defs>
+  <ellipse cx="34" cy="54" rx="28" ry="7" fill="url(#shadow)"/>
+  <g stroke="#142336" stroke-linejoin="round" fill="#142336">
+    <path stroke-width="4" data-sizes="22-" d="M7 36V30C7 -4 57 -2 57 32V39Q63 55 48 57L42 58Q33 58 36 44Q38 28 45 30L50 32C50 7 14 6 14 30L18 28Q26 26 27 43Q29 55 21 54L13 52Q2 49 7 36Z"/>
+    <path stroke-width="6" data-sizes="0-21" d="M7 36V30C7 -4 57 -2 57 32V39Q63 55 48 57L42 58Q33 58 36 44Q38 28 45 30L50 32C50 7 14 6 14 30L18 28Q26 26 27 43Q29 55 21 54L13 52Q2 49 7 36Z"/>
+  </g>
+  <path fill="url(#band)" d="M7 36V30C7 -4 57 -2 57 32V40L51 37V30C49 5 13 6 13 31V36Z"/>
+  <path fill="url(#pad)" d="M13 31Q24 20 27 43Q29 55 20 54L14 51Z M49 34Q39 22 36 44Q33 58 42 58L48 55Z"/>
+  <path fill="#127079" d="M8 36L14 31C20 29 25 52 18 53L11 51Z M55 37L49 33C43 31 37 55 44 57L52 56Z"/>
+  <ellipse transform="rotate(-12 12 42)" cx="12" cy="42" rx="6.5" ry="10.5" fill="url(#glass)"/>
+  <ellipse transform="rotate(14 52 45)" cx="52" cy="45" rx="7" ry="11.5" fill="url(#glass)"/>
+  <g data-sizes="24-" fill="none" stroke="#efffff" stroke-width="2" stroke-linecap="round">
+    <path d="M10 23C15 1 48 2 54 25M8 41Q8 34 12 34M48 44Q50 36 54 37"/>
+    <path stroke="#495c71" d="M8 29L12 28M52 30L56 31"/>
+  </g>
+</svg>
