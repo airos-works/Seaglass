@@ -99,13 +99,15 @@ void Player::Render()
         std::string detail = r.artist;
         if (!r.album.empty())
             detail += "  ·  " + r.album;
-        if (!r.id)
+        if (r.kind == "preview")
+            detail = "Track";
+        else if (!r.id)
             detail = r.kind + (detail.empty() ? "" : "  ·  " + detail);
         if (r.duration)
             detail += "  ·  " + TimeText(r.duration);
         list->AddItem(new BStringItem((r.title + "    " + detail).c_str()));
         auto row = new TableRow(r.title.c_str(), detail.c_str(), new BMessage(SelectRow));
-        if (!r.id)
+        if (!r.id && r.kind != "preview")
             row->SetAccessory(B_ROW_CHEVRON);
         table->AddItem(row);
     }
@@ -135,6 +137,7 @@ void Player::MessageReceived(BMessage* m)
         if (active != mobile) {
             auto from = mobile ? touchQuery : query;
             (mobile ? query : touchQuery)->SetText(from->Text());
+            (active ? mobileClient : desktopClient).CopyFrom(mobile ? mobileClient : desktopClient);
             (*presentation)(active);
             LayoutMode();
         }
@@ -200,11 +203,13 @@ void Player::MessageReceived(BMessage* m)
         history.clear();
         page = local;
         Render();
+        desktopClient.Clear();
+        mobileClient.Clear();
         Send("logout");
         break;
     case Begin:
     case Finish:
-        Send(m->what == Begin ? "begin" : "finish", m->GetString("arg", ""));
+        Send(m->what == Begin ? "begin" : "finish", m->GetString("arg", ""), m);
         loginRequest = request;
         break;
     case Find:

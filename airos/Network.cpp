@@ -1,6 +1,7 @@
 #include "Engine.h"
 #include <curl/curl.h>
 #include <cstring>
+#include <string_view>
 
 using Bytes = std::vector<uint8_t>;
 
@@ -32,7 +33,10 @@ int Fetch(const char* url, const char* token, const char* form, Bytes& out,
     if (*token) {
         auto auth = std::string("Authorization: Bearer ") + token;
         headers = curl_slist_append(headers, auth.c_str());
-        headers = curl_slist_append(headers, "x-tidal-client-version: 2025.7.16");
+        if (std::string_view(url).starts_with("https://openapi.tidal.com/"))
+            headers = curl_slist_append(headers, "Accept: application/vnd.api+json");
+        else
+            headers = curl_slist_append(headers, "x-tidal-client-version: 2025.7.16");
     }
     curl_easy_setopt(c, CURLOPT_URL, url);
     curl_easy_setopt(c, CURLOPT_HTTPHEADER, headers);

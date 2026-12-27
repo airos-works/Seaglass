@@ -1,5 +1,6 @@
 //! Synchronous adapter used on the air/OS service looper only.
 use super::{TidalError, manifest, models::StreamSource};
+use crate::airos_callback::DEFAULT_URI;
 use base64::{Engine, engine::general_purpose::URL_SAFE_NO_PAD};
 use reqwest::Url;
 use serde_json::{Value, json};
@@ -58,6 +59,13 @@ fn request(url: &str, access: &str, form: &str) -> Result<Value> {
 fn request(endpoint: &str, access: &str, post: &str) -> Result<Value> {
     if endpoint == TOKEN {
         assert!(post.contains("client_id=fixture"));
+        if post.contains("grant_type=authorization_code") {
+            assert!(!post.contains("client_secret"));
+            if post.contains("localhost") {
+                assert!(!post.contains("client_unique_key"));
+                assert!(!post.contains("r_usr"));
+            }
+        }
         assert!(
             post.contains("code=test-code") && post.contains("code_verifier=")
                 || post.contains("refresh_token=test-refresh")
@@ -68,6 +76,18 @@ fn request(endpoint: &str, access: &str, post: &str) -> Result<Value> {
     }
     assert_eq!(access, "fixture");
     let u = Url::parse(endpoint).unwrap();
+    if u.host_str() == Some("openapi.tidal.com") {
+        return match u.path() {
+            "/v2/users/me" => Ok(json!({"data":{"id":"42","attributes":{"country":"AU"}}})),
+            "/v2/userCollectionTracks/me/relationships/items" => Ok(
+                json!({"data":[{"type":"tracks","id":"123"}],"included":[{"id":"123","type":"tracks","attributes":{"title":"Glass"}}]}),
+            ),
+            "/v2/userCollectionPlaylists/me/relationships/items" => Ok(
+                json!({"data":[{"type":"playlists","id":"abc-123"}],"included":[{"id":"abc-123","type":"playlists","attributes":{"name":"Favorites"}}]}),
+            ),
+            _ => Err(INVALID),
+        };
+    }
     assert_eq!(u.host_str(), Some("api.tidal.com"));
     if u.path() == "/v1/sessions" {
         return Ok(json!({"userId":42,"countryCode":"AU"}));
@@ -88,6 +108,9 @@ fn request(endpoint: &str, access: &str, post: &str) -> Result<Value> {
 #[derive(Default)]
 struct Session {
     client: String,
+    callback: String,
+    state: String,
+    secret: String,
     verifier: String,
     unique: String,
     access: String,
@@ -105,34 +128,62 @@ fn field<'a>(value: &'a Value, key: &str) -> Result<&'a str> {
     value[key].as_str().filter(|s| !s.is_empty()).ok_or(INVALID)
 }
 impl Session {
-    fn begin(&mut self, id: &str) -> Result<Value> {
-        let client = if id.is_empty() {
-            std::env::var("TIDAL_CLIENT_ID").unwrap_or_default()
-        } else {
-            id.into()
-        };
-        if client.is_empty() {
-            return Err("Enter your PKCE client ID to continue.");
+    fn begin(&mut self, id: &str, callback: &str) -> Result<Value> {
+        if id.trim().is_empty() || id.contains(char::is_whitespace) || id.contains('@') {
+            return Err("Enter an app client ID without spaces.");
         }
-        self.client = client;
+        let callback = if callback.is_empty() {
+            DEFAULT_URI
+        } else {
+            callback
+        };
+        let bad = "Use a registered HTTPS or loopback redirect URI.";
+        let uri = Url::parse(callback).map_err(|_| bad)?;
+        let loopback = uri.scheme() == "http"
+            && matches!(uri.host_str(), Some("127.0.0.1" | "[::1]" | "localhost"));
+        if !(uri.scheme() == "https" || loopback)
+            || !uri.username().is_empty()
+            || uri.password().is_some()
+            || uri.query().is_some()
+            || uri.fragment().is_some()
+            || callback.contains(char::is_whitespace)
+            || callback.contains('\\')
+        {
+            return Err(bad);
+        }
+        self.callback = callback.into();
+        self.client = id.into();
+        self.state = URL_SAFE_NO_PAD.encode(rand::random::<[u8; 24]>());
         self.verifier = URL_SAFE_NO_PAD.encode(rand::random::<[u8; 32]>());
         self.unique = format!("{:016x}", rand::random::<u64>());
         let challenge = URL_SAFE_NO_PAD.encode(Sha256::digest(self.verifier.as_bytes()));
-        let u = url(
+        let mut u = url(
             "https://login.tidal.com/authorize",
             &[
                 ("response_type", "code"),
-                ("redirect_uri", REDIRECT),
+                ("redirect_uri", &self.callback),
                 ("client_id", &self.client),
-                ("lang", "EN"),
-                ("appMode", "android"),
-                ("client_unique_key", &self.unique),
                 ("code_challenge", &challenge),
                 ("code_challenge_method", "S256"),
-                ("restrict_signup", "true"),
+                ("state", &self.state),
             ],
         )?;
-        Ok(json!({"url":u.as_str()}))
+        if self.callback == REDIRECT {
+            u.query_pairs_mut().extend_pairs([
+                ("lang", "EN"),
+                ("appMode", "android"),
+                ("client_unique_key", self.unique.as_str()),
+                ("restrict_signup", "true"),
+            ]);
+        } else {
+            u.query_pairs_mut()
+                .append_pair("scope", "user.read collection.read");
+        }
+        let mut response = json!({"url":u.as_str()});
+        if self.callback == DEFAULT_URI {
+            response["local_state"] = json!(self.state);
+        }
+        Ok(response)
     }
 
     fn exchange(&mut self, redirect: Option<&str>) -> Result<()> {
@@ -140,31 +191,38 @@ impl Session {
         form.query_pairs_mut()
             .append_pair("client_id", &self.client);
         if let Some(input) = redirect {
-            let bad = "Paste the full redirect URL from the browser.";
+            let bad = "Paste the full final URL containing code=.";
             let u = Url::parse(input).map_err(|_| bad)?;
-            if !u.username().is_empty()
-                || u.password().is_some()
-                || u.scheme() != "https"
-                || u.host_str() != Some("tidal.com")
-                || u.port().is_some()
-                || u.path() != "/android/login/auth"
-                || self.verifier.is_empty()
+            let mut base = u.clone();
+            base.set_query(None);
+            if base != Url::parse(&self.callback).map_err(|_| bad)? || self.verifier.is_empty() {
+                return Err("Final URL does not match the registered redirect URI.");
+            }
+            let mut states = u.query_pairs().filter(|(k, _)| k == "state");
+            if states.next().is_none_or(|(_, value)| value != self.state) || states.next().is_some()
             {
+                return Err("Use the complete URL from this sign-in attempt.");
+            }
+            if u.query_pairs().any(|(k, _)| k == "error") {
+                return Err("Authorization declined. Check client ID and redirect URI.");
+            }
+            let mut codes = u.query_pairs().filter(|(k, _)| k == "code");
+            let (_, code) = codes.next().ok_or(bad)?;
+            if code.is_empty() || codes.next().is_some() {
                 return Err(bad);
             }
-            let code = u
-                .query_pairs()
-                .find(|(k, v)| k == "code" && !v.is_empty())
-                .ok_or(bad)?
-                .1;
             form.query_pairs_mut().extend_pairs([
                 ("grant_type", "authorization_code"),
                 ("code", &*code),
-                ("redirect_uri", REDIRECT),
-                ("scope", "r_usr w_usr w_sub"),
+                ("redirect_uri", &self.callback),
                 ("code_verifier", &self.verifier),
-                ("client_unique_key", &self.unique),
             ]);
+            if self.callback == REDIRECT {
+                form.query_pairs_mut().extend_pairs([
+                    ("scope", "r_usr w_usr w_sub"),
+                    ("client_unique_key", self.unique.as_str()),
+                ]);
+            }
         } else {
             if self.refresh.is_empty() {
                 return Err(LOGIN);
@@ -173,16 +231,22 @@ impl Session {
                 ("grant_type", "refresh_token"),
                 ("refresh_token", self.refresh.as_str()),
             ]);
-            if let Ok(secret) = std::env::var("TIDAL_CLIENT_SECRET") {
-                form.query_pairs_mut().append_pair("client_secret", &secret);
+            if !self.secret.is_empty() {
+                form.query_pairs_mut()
+                    .append_pair("client_secret", &self.secret);
             }
         }
         let data = request(TOKEN, "", form.query().ok_or(INVALID)?)?;
         let access = field(&data, "access_token")?;
-        let info = request("https://api.tidal.com/v1/sessions", access, "")?;
-        let country = field(&info, "countryCode")?;
-        self.user = info["userId"].as_u64().ok_or(INVALID)?;
-        self.country = country.into();
+        if self.callback == REDIRECT {
+            let info = request("https://api.tidal.com/v1/sessions", access, "")?;
+            self.user = info["userId"].as_u64().ok_or(INVALID)?;
+            self.country = field(&info, "countryCode")?.into();
+        } else {
+            let info = request("https://openapi.tidal.com/v2/users/me", access, "")?;
+            field(&info["data"], "id")?;
+            self.country = field(&info["data"]["attributes"], "country")?.into();
+        }
         self.access = access.into();
         if let Ok(token) = field(&data, "refresh_token") {
             self.refresh = token.into()
@@ -198,6 +262,7 @@ impl Session {
                 ),
         );
         self.verifier.clear();
+        self.state.clear();
         Ok(())
     }
 
@@ -211,9 +276,54 @@ impl Session {
         request(u.as_str(), &self.access, "")
     }
 
+    fn collection(&mut self, op: &str, arg: &str) -> Result<Value> {
+        let path = match op {
+            "liked" => "userCollectionTracks/me".into(),
+            "playlists" => "userCollectionPlaylists/me".into(),
+            "playlist"
+                if !arg.is_empty()
+                    && arg.chars().all(|c| c.is_ascii_alphanumeric() || c == '-') =>
+            {
+                format!("playlists/{arg}")
+            }
+            "stream" | "preview" => {
+                return Err("Developer sign-in supports browsing only. Open a local file to play.");
+            }
+            "search" => return Err("Search is unavailable with collection-only access."),
+            _ => return Err(INVALID),
+        };
+        if self.expiry.is_none_or(|e| Instant::now() >= e) {
+            self.exchange(None)?;
+        }
+        let u = url(
+            &format!("https://openapi.tidal.com/v2/{path}/relationships/items"),
+            &[("include", "items"), ("countryCode", &self.country)],
+        )?;
+        let data = request(u.as_str(), &self.access, "")?;
+        let mut rows = Vec::new();
+        for item in data["data"].as_array().ok_or(INVALID)? {
+            let Some(resource) = data["included"].as_array().and_then(|items| {
+                items
+                    .iter()
+                    .find(|v| v["id"] == item["id"] && v["type"] == item["type"])
+            }) else {
+                continue;
+            };
+            let (kind, label) = match resource["type"].as_str() {
+                Some("tracks") => ("preview", "title"),
+                Some("playlists") => ("playlist", "name"),
+                _ => continue,
+            };
+            let Some(title) = resource["attributes"][label].as_str() else {
+                continue;
+            };
+            rows.push(json!({"kind":kind,"key":field(resource,"id")?,"title":title}));
+        }
+        Ok(json!({"rows":rows, "developer":true}))
+    }
+
     fn dispatch(&mut self, op: &str, arg: &str) -> Result<Value> {
         match op {
-            "begin" => return self.begin(arg),
             "finish" => {
                 self.exchange(Some(arg))?;
                 return Ok(json!({"signed":true}));
@@ -226,6 +336,9 @@ impl Session {
         }
         if self.access.is_empty() {
             return Err(LOGIN);
+        }
+        if self.callback != REDIRECT {
+            return self.collection(op, arg);
         }
         let id = || arg.parse::<u64>().map_err(|_| INVALID);
         let data = match op {
@@ -273,8 +386,18 @@ impl Session {
     }
 }
 
-pub fn call(op: &str, arg: &str) -> Result<Value> {
-    SESSION.with(|s| s.borrow_mut().dispatch(op, arg.trim()))
+pub fn call(op: &str, arg: &str, callback: &str, secret: &str) -> Result<Value> {
+    SESSION.with(|s| {
+        let mut session = s.borrow_mut();
+        if op == "begin" {
+            return session.begin(arg.trim(), callback.trim());
+        }
+        let reply = session.dispatch(op, arg.trim())?;
+        if op == "finish" {
+            session.secret = secret.trim().into();
+        }
+        Ok(reply)
+    })
 }
 
 fn rows(op: &str, data: &Value) -> Result<Value> {
@@ -411,7 +534,7 @@ mod tests {
     fn challenge_and_session() {
         let mut session = Session::default();
         assert_eq!(session.dispatch("liked", "").unwrap_err(), LOGIN);
-        let auth = session.begin("fixture").unwrap();
+        let auth = session.begin("fixture", REDIRECT).unwrap();
         let url = Url::parse(auth["url"].as_str().unwrap()).unwrap();
         assert_eq!(url.host_str(), Some("login.tidal.com"));
         let params: std::collections::HashMap<_, _> = url.query_pairs().collect();
@@ -435,7 +558,7 @@ mod tests {
         let signed = session
             .dispatch(
                 "finish",
-                "https://tidal.com/android/login/auth?code=test-code",
+                &format!("{REDIRECT}?code=test-code&state={}", session.state),
             )
             .unwrap();
         assert_eq!(signed["signed"], true);
@@ -451,6 +574,63 @@ mod tests {
         session.dispatch("logout", "").unwrap();
         assert!(session.refresh.is_empty());
         assert_eq!(session.dispatch("search", "test").unwrap_err(), LOGIN);
+    }
+
+    #[test]
+    fn registered_callback_and_refresh_secret() {
+        let base = "http://localhost:4123/callback/";
+        let auth = call("begin", " fixture ", base, "").unwrap();
+        let u = Url::parse(auth["url"].as_str().unwrap()).unwrap();
+        let params: std::collections::HashMap<_, _> = u.query_pairs().collect();
+        assert_eq!(params["redirect_uri"], base);
+        assert_eq!(params["scope"], "user.read collection.read");
+        assert!(!params.contains_key("appMode") && !params.contains_key("client_secret"));
+        let state = &params["state"];
+        let final_url = format!("{base}?code=test-code&state={state}");
+        for wrong in [
+            final_url.replace("4123", "4124"),
+            final_url.replace("/?", "?"),
+            final_url.replace("localhost", "localhost.example"),
+            final_url.replace(state.as_ref(), "other"),
+            format!("{final_url}&state={state}"),
+            format!("{final_url}&code=duplicate"),
+        ] {
+            assert!(call("finish", &wrong, "", "test-only").is_err());
+        }
+        call("finish", &final_url, "", "test-only").unwrap();
+        assert_eq!(
+            call("liked", "", "", "").unwrap()["rows"][0]["title"],
+            "Glass"
+        );
+        assert_eq!(
+            call("playlists", "", "", "").unwrap()["rows"][0]["key"],
+            "abc-123"
+        );
+        assert!(call("stream", "123", "", "").is_err());
+        SESSION.with(|s| {
+            let mut session = s.borrow_mut();
+            assert_eq!(session.secret, "test-only");
+            session.exchange(None).unwrap();
+        });
+        call("logout", "", "", "").unwrap();
+        SESSION.with(|s| assert!(s.borrow().secret.is_empty()));
+    }
+
+    #[test]
+    fn invalid_callback_or_client() {
+        let mut session = Session::default();
+        for bad in [
+            "http://example.org/path",
+            "https://user@example.org/path",
+            "https://example.org/?code=old",
+            "https://example.org/#old",
+            "broken",
+        ] {
+            assert!(session.begin("fixture", bad).is_err());
+        }
+        for bad in ["", "   ", "user@example.org", "two ids"] {
+            assert!(session.begin(bad, "").is_err());
+        }
     }
 
     #[test]

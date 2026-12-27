@@ -3,6 +3,6 @@ resource app_flags B_SINGLE_LAUNCH;
 resource(1, "Mobile Kit") #'MOBV' $"01";
 resource app_version {
     major = 0, middle = 6, minor = 0, variety = B_APPV_BETA,
-    internal = 2, short_info = "Seaglass",
+    internal = 3, short_info = "Seaglass",
     long_info = "Seaglass music player for air/OS"
 };

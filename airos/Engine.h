@@ -13,7 +13,7 @@ void* sg_new_queue();
 void sg_drop_queue(void*);
 uint64_t sg_queue(void*, int, const uint64_t* = nullptr, size_t = 0, size_t = 0);
 bool sg_protected(const void*, size_t);
-char* sg_call(const char*, const char*);
+char* sg_call(const char*, const char*, const char*, const char*);
 void sg_free(char*);
 }
 

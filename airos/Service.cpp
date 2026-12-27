@@ -5,7 +5,7 @@ void Service::MessageReceived(BMessage* m)
     if (m->what != Request)
         return BLooper::MessageReceived(m);
     auto op = m->GetString("op", "");
-    char* json = sg_call(op, m->GetString("arg", ""));
+    char* json = sg_call(op, m->GetString("arg", ""), m->GetString("callback", ""), m->GetString("secret", ""));
     BMessage reply;
     if (BPrivate::BJson::Parse(json, reply) != B_OK)
         reply.SetString("error", "Could not read the response.");

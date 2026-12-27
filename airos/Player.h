@@ -50,6 +50,13 @@ public:
     bool Tracking() const { return IsTracking(); }
 };
 
+struct ClientFields {
+    BTextControl *id, *secret, *callback;
+    BView* Create(bool mobile);
+    void CopyFrom(const ClientFields& from);
+    void Clear();
+};
+
 class Player : public BWindow {
 public:
     Player();
@@ -67,7 +74,7 @@ private:
     void Progress();
     void Render();
     void Login();
-    void Send(const char*, const std::string& arg = "");
+    void Send(const char*, const std::string& arg = "", const BMessage* settings = nullptr);
     void Received(BMessage&);
     void Files(BMessage*);
     void PlayRow(int);
@@ -81,6 +88,7 @@ private:
     std::unique_ptr<BMobileKit::TouchPresentation> presentation;
     std::unique_ptr<BFilePanel> panel;
     std::unique_ptr<BMessageRunner> timer;
+    ClientFields desktopClient, mobileClient;
     BMessenger login;
     int32 request = 0, serial = 0, loginRequest = -1;
     bool signedIn = false, playing = false, shuffle = false;

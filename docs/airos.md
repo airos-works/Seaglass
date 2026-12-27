@@ -13,19 +13,43 @@ current track after three seconds. MobileShell can start or stop during playback
 
 ## Streaming preview
 
-Sign-in requires a subscription and an authorized client ID compatible with
-the upstream PKCE flow. This build includes no client ID or secret. Enter the
-ID in the sign-in window or set TIDAL_CLIENT_ID at launch. This is an app
-identifier. Never enter your email or password in this field. **Open browser**
-becomes available when the ID is filled in. If the browser does not open,
-choose **Copy link** and paste the link into your browser. Then
-authenticate in your browser, copy the final redirect address into the masked
-field, then select **Sign in**. Keep the redirect private. If your client
-requires a secret for refresh, supply TIDAL_CLIENT_SECRET at launch.
-Session credentials live in memory until sign-out or exit.
+On the welcome screen enter the **Client ID** from an authorized PKCE client.
+**Client secret (optional)** is used only to refresh an existing session.
+These are app credentials. Enter your TIDAL password only on TIDAL’s website.
+You can also prefill the two fields with TIDAL_CLIENT_ID and TIDAL_CLIENT_SECRET
+at launch. Seaglass includes no credentials and keeps these fields in memory
+until sign-out or exit. **Sign in…** opens the same settings during local playback.
 
-Use **Library** on the desktop or **Actions** on touch to open liked tracks
-or playlists. Enter a query and press Return to find tracks, albums or artists.
+### TIDAL Developer apps
+
+In your [developer dashboard](https://developer.tidal.com/) register
+`http://127.0.0.1:53683/callback` with no trailing slash. Enable the
+`user.read` and `collection.read` scopes. This is the default **Redirect URI**
+on air/OS. Choose **Sign in…**, then **Open browser**. Complete sign-in in a
+browser on this device. Seaglass listens only on the loopback address for
+up to five minutes while this dialog is open. It validates the callback
+against the current sign-in attempt. Close the dialog to cancel it.
+
+If needed, choose **Copy link** to open the same request in another browser.
+If TIDAL shows error 11102 before login, check that the ID is active and
+the redirect matches the registered address exactly, including the port,
+path and trailing slash. The secret is not used at this step. Other HTTPS
+and HTTP loopback callbacks without a query or fragment can be entered
+manually. For manual completion paste the full returned address containing
+code and state into **Final URL** and choose **Sign in**. Keep this address
+private. Changing the ID or redirect URI starts a new sign-in attempt.
+
+Developer sign-in uses the [public API](https://tidal-music.github.io/tidal-api-reference/tidal-api-oas.json).
+Use **Library** on desktop or **Actions** on touch to browse the first page
+of liked tracks and saved playlists. This mode is read-only. Search and
+TIDAL playback are unavailable. Local audio playback remains available.
+
+### Upstream client mode
+
+For a compatible authorized client registered with the original
+`https://tidal.com/android/login/auth` redirect, enter that URI and use
+manual completion. This mode uses the upstream private API. Enter a query
+and press Return to find tracks, albums or artists.
 Results use the first page of each collection, up to 50 per search category
 or playlist list and 100 tracks per collection. This preview requests lossless
 stereo. It handles clear numbered DASH segments and direct streams. DRM-protected

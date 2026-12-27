@@ -1,4 +1,5 @@
 //! Native air/OS entry points. Only compile the platform-independent parts of Seaglass.
+mod airos_callback;
 pub mod player {
     pub mod queue;
     // Context types needed by the shared queue, without the SQLite and import modules.
@@ -136,10 +137,18 @@ unsafe extern "C" fn sg_protected(bytes: *const u8, n: usize) -> bool {
 }
 
 #[unsafe(no_mangle)]
-unsafe extern "C" fn sg_call(op: *const c_char, arg: *const c_char) -> *mut c_char {
+unsafe extern "C" fn sg_call(
+    op: *const c_char,
+    arg: *const c_char,
+    callback: *const c_char,
+    secret: *const c_char,
+) -> *mut c_char {
     let op = unsafe { CStr::from_ptr(op) }.to_string_lossy();
     let arg = unsafe { CStr::from_ptr(arg) }.to_string_lossy();
-    let value = tidal::air::call(&op, &arg).unwrap_or_else(|e| serde_json::json!({"error":e}));
+    let callback = unsafe { CStr::from_ptr(callback) }.to_string_lossy();
+    let secret = unsafe { CStr::from_ptr(secret) }.to_string_lossy();
+    let value = tidal::air::call(&op, &arg, &callback, &secret)
+        .unwrap_or_else(|e| serde_json::json!({"error":e}));
     CString::new(value.to_string())
         .unwrap_or_default()
         .into_raw()

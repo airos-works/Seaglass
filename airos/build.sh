@@ -44,7 +44,7 @@ ln -s ../../../../apps/Seaglass "$stage/data/deskbar/menu/Applications/Seaglass"
 version=$(cat ../VERSION)
 cat > "$stage/.PackageInfo" <<INFO
 name seaglass
-version $version-2
+version $version-3
 architecture x86_64
 summary "Music player with desktop and mobile interfaces"
 description "Play local audio and stream with a compatible client ID and subscription. Unofficial client, not affiliated with TIDAL."
@@ -75,4 +75,4 @@ while IFS= read -r -d '' entry; do
         find "$dir" -mindepth 1 ! -newer "$out/staging-start" -delete
     fi
 done < <(find "$stage" -print0)
-"$TOOLS/package/package" create -q -C "$stage" "$out/seaglass-$version-2-x86_64.hpkg"
+"$TOOLS/package/package" create -q -C "$stage" "$out/seaglass-$version-3-x86_64.hpkg"

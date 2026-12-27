@@ -5,175 +5,10 @@ extern "C" {
 #include "Player.h"
 #include <Alert.h>
 #include <CardLayout.h>
-#include <Clipboard.h>
 #include <LayoutBuilder.h>
 #include <Path.h>
-#include <Roster.h>
-#include <Screen.h>
 #include <cstdlib>
 #include <cstring>
-
-namespace {
-class SignIn : public BWindow {
-    enum { EditClient = 'sCli',
-        EditRedirect = 'sUrl',
-        CopyLink = 'sCpy' };
-    BMessenger target;
-    BTextControl *client, *redirect;
-    BStringView* status;
-    BButton *open, *copy, *finish;
-    BString link;
-    bool busy = false;
-
-    void UpdateControls()
-    {
-        bool ready = !link.IsEmpty();
-        client->SetEnabled(!busy);
-        open->SetEnabled(!busy && !BString(client->Text()).Trim().IsEmpty());
-        copy->SetEnabled(!busy && ready);
-        redirect->SetEnabled(!busy && ready);
-        finish->SetEnabled(!busy && ready && !BString(redirect->Text()).Trim().IsEmpty());
-        SetDefaultButton(ready ? finish : open);
-    }
-
-    void ShowStatus(const char* text)
-    {
-        status->SetText(text);
-        status->SetToolTip(text);
-    }
-
-    void Launch()
-    {
-        redirect->MakeFocus();
-        ShowStatus("Paste the final browser address below.");
-        const char* url = link.String();
-        status_t result = be_roster->Launch("application/x-vnd.Be.URL.https", 1, &url);
-        if (result != B_OK && result != B_ALREADY_RUNNING)
-            ShowStatus("Browser unavailable. Use Copy link.");
-    }
-
-    void Copy()
-    {
-        bool copied = false;
-        if (be_clipboard->Lock()) {
-            be_clipboard->Clear();
-            auto data = be_clipboard->Data();
-            copied = data && data->AddData("text/plain", B_MIME_TYPE, link.String(), link.Length()) == B_OK
-                && be_clipboard->Commit() == B_OK;
-            be_clipboard->Unlock();
-        }
-        ShowStatus(copied ? "Link copied. Open it in your browser." : "Could not copy the sign-in link.");
-    }
-
-public:
-    SignIn(BMessenger target, bool mobile)
-        : BWindow(BRect(0, 0, 440, 245), "Sign in to Seaglass", B_TITLED_WINDOW,
-              B_ASYNCHRONOUS_CONTROLS | B_CLOSE_ON_ESCAPE | B_NOT_ZOOMABLE | B_AUTO_UPDATE_SIZE_LIMITS)
-        , target(target)
-    {
-        // Text controls invoke on focus loss, so only the buttons may submit.
-        auto id = getenv("TIDAL_CLIENT_ID");
-        client = new BTextControl("client", "PKCE client ID", id ? id : "", nullptr);
-        client->SetModificationMessage(new BMessage(EditClient));
-        redirect = new BTextControl("redirect", "Redirect URL", "", nullptr);
-        redirect->SetModificationMessage(new BMessage(EditRedirect));
-        redirect->TextView()->HideTyping(true);
-        status = new BStringView("instructions", "Sign in to TIDAL in your browser.");
-        float width = std::min(440.f, BScreen(this).Frame().Width() - 26);
-        status->SetExplicitMinSize(BSize(width - 40, B_SIZE_UNSET));
-        status->SetTruncation(B_TRUNCATE_END);
-        status->SetExplicitMaxSize(BSize(B_SIZE_UNLIMITED, B_SIZE_UNSET));
-        open = new BButton("browser", "Open browser", new BMessage(Begin));
-        copy = new BButton("copy", "Copy link", new BMessage(CopyLink));
-        finish = new BButton("finish", "Sign in", new BMessage(Finish));
-        auto cancel = new BButton("cancel", "Cancel", new BMessage(B_QUIT_REQUESTED));
-        if (mobile) {
-            BMobileKit::TouchTarget(client);
-            BMobileKit::TouchTarget(redirect);
-            BMobileKit::TouchTarget(open);
-            BMobileKit::TouchTarget(copy);
-            BMobileKit::TouchTarget(finish);
-            BMobileKit::TouchTarget(cancel);
-        }
-        auto required = new BStringView("required", "Use the client ID from your TIDAL app provider.");
-        auto help = new BStringView("help", "No ID is included. Do not enter a password.");
-        required->SetExplicitMaxSize(BSize(B_SIZE_UNLIMITED, B_SIZE_UNSET));
-        help->SetExplicitMaxSize(BSize(B_SIZE_UNLIMITED, B_SIZE_UNSET));
-        BLayoutBuilder::Group<>(this, B_VERTICAL)
-            .SetInsets(B_USE_WINDOW_INSETS)
-            .Add(required)
-            .Add(help)
-            .Add(client)
-            .AddGroup(B_HORIZONTAL)
-            .Add(open)
-            .Add(copy)
-            .AddGlue()
-            .End()
-            .Add(status)
-            .Add(redirect)
-            .AddGlue()
-            .AddGroup(B_HORIZONTAL)
-            .AddGlue()
-            .Add(cancel)
-            .Add(finish)
-            .End();
-        UpdateControls();
-        client->MakeFocus();
-        ResizeTo(width, mobile ? 365 : 280);
-        CenterOnScreen();
-    }
-
-    void MessageReceived(BMessage* m) override
-    {
-        if (m->what == EditClient || m->what == EditRedirect) {
-            if (m->what == EditClient) {
-                link.Truncate(0);
-                redirect->SetText("");
-                ShowStatus("Sign in to TIDAL in your browser.");
-            }
-            UpdateControls();
-            return;
-        }
-        if (m->what == CopyLink) {
-            if (copy->IsEnabled())
-                Copy();
-            return;
-        }
-        if (m->what == Begin || m->what == Finish) {
-            bool start = m->what == Begin;
-            if (!(start ? open : finish)->IsEnabled())
-                return;
-            // Reopening the same attempt must keep the original PKCE verifier.
-            if (start && !link.IsEmpty()) {
-                Launch();
-                return;
-            }
-            BMessage send(m->what);
-            send.AddString("arg", BString((start ? client : redirect)->Text()).Trim().String());
-            busy = target.SendMessage(&send) == B_OK;
-            UpdateControls();
-            ShowStatus(busy ? (start ? "Opening browser…" : "Signing in…") : "Could not contact Seaglass.");
-            return;
-        }
-        if (m->what == Response) {
-            busy = false;
-            if (auto error = m->GetString("error", nullptr)) {
-                UpdateControls();
-                ShowStatus(error);
-                return;
-            }
-            if (auto url = m->GetString("url", nullptr)) {
-                link = url;
-                UpdateControls();
-                Launch();
-            } else
-                PostMessage(B_QUIT_REQUESTED);
-            return;
-        }
-        BWindow::MessageReceived(m);
-    }
-};
-}
 
 Player::Player()
     : BWindow(BRect(0, 0, 655, 475), "Seaglass", B_TITLED_WINDOW,
@@ -184,12 +19,18 @@ Player::Player()
     auto desktop = Desktop();
     BLayoutBuilder::Group<>(this, B_VERTICAL, 0).Add(desktop);
     presentation.reset(new BMobileKit::TouchPresentation(this, desktop, Mobile()));
+    for (auto fields : { &desktopClient, &mobileClient }) {
+        if (auto id = getenv("TIDAL_CLIENT_ID"))
+            fields->id->SetText(id);
+        if (auto secret = getenv("TIDAL_CLIENT_SECRET"))
+            fields->secret->SetText(secret);
+    }
     service->Run();
     timer.reset(new BMessageRunner(BMessenger(this), BMessage(Tick), 250000));
     local.title = "Local files";
     AddShortcut(B_ESCAPE, 0, new BMessage(Back));
     Update();
-    ResizeTo(565, 410);
+    ResizeTo(565, 455);
     CenterOnScreen();
     FindView("connect")->MakeFocus();
     BMobileKit::PrepareWindow(this, [this](bool mobile) {
@@ -211,24 +52,15 @@ Player::~Player()
     delete (presentation->IsMobile() ? presentation->DesktopRoot() : presentation->TouchRoot());
 }
 
-void Player::Login()
-{
-    if (login.IsValid()) {
-        BLooper* looper = nullptr;
-        login.Target(&looper);
-        if (auto window = dynamic_cast<BWindow*>(looper))
-            window->Activate();
-        return;
-    }
-    auto window = new SignIn(BMessenger(this), presentation->IsMobile());
-    loginRequest = -1;
-    login = BMessenger(window);
-    window->Show();
-}
-
-void Player::Send(const char* op, const std::string& arg)
+void Player::Send(const char* op, const std::string& arg, const BMessage* settings)
 {
     BMessage msg(Request);
+    if (settings) {
+        if (settings->what == Begin)
+            msg.AddString("callback", settings->GetString("callback", ""));
+        else
+            msg.AddString("secret", settings->GetString("secret", ""));
+    }
     msg.AddString("op", op);
     msg.AddString("arg", arg.c_str());
     bool stream = !strcmp(op, "stream");
@@ -306,6 +138,8 @@ void Player::Received(BMessage& m)
         page.rows.push_back(row);
     }
     Render();
+    if (m.GetBool("developer", false))
+        Status("Developer account · Browse your collection or open local audio to play.");
 }
 
 void Player::Files(BMessage* msg)

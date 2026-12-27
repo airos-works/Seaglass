@@ -1,0 +1,1 @@
+- air/OS: set your client ID, optional refresh secret and registered redirect URI on the welcome screen.

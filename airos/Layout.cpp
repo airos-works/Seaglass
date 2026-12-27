@@ -35,6 +35,12 @@ BView* Player::Welcome(bool touch)
     auto info = new BStringView("guide", "Sign in to TIDAL or open audio files.");
     info->SetExplicitMaxSize(BSize(B_SIZE_UNLIMITED, B_SIZE_UNSET));
     info->SetAlignment(B_ALIGN_CENTER);
+    auto form = (touch ? mobileClient : desktopClient).Create(touch);
+    form->SetExplicitMaxSize(BSize(400, B_SIZE_UNSET));
+    form->SetExplicitAlignment(BAlignment(B_ALIGN_HORIZONTAL_CENTER, B_ALIGN_VERTICAL_CENTER));
+    auto note = new BStringView("privacy", "App credentials clear on sign-out or exit.");
+    note->SetExplicitMaxSize(BSize(B_SIZE_UNLIMITED, B_SIZE_UNSET));
+    note->SetAlignment(B_ALIGN_CENTER);
     BControl* connect = touch
         ? static_cast<BControl*>(new MetalButton("connect", "Sign in…", new BMessage(Account)))
         : new BButton("connect", "Sign in…", new BMessage(Account));
@@ -53,6 +59,8 @@ BView* Player::Welcome(bool touch)
         .End()
         .Add(title)
         .Add(info)
+        .Add(form)
+        .Add(note)
         .AddGroup(B_HORIZONTAL)
         .AddGlue()
         .Add(connect)
